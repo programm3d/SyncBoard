@@ -1,0 +1,21 @@
+# Frontend on Netlify. REST is proxied through this site so the refresh cookie stays first-party.
+# Set VITE_SOCKET_URL in Netlify to the Render URL (WebSockets can't go through Netlify's proxy),
+# and replace syncboard-api.onrender.com below if your Render service has another hostname.
+[build]
+  base = "client"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://syncboard-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
