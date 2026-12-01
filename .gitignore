@@ -1,0 +1,4 @@
+node_modules
+dist
+.env
+k6/results*.json

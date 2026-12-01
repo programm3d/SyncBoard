@@ -1,0 +1,25 @@
+# Render Blueprint for the API. Free plan: one instance, sleeps when idle, so leave REDIS_URL unset.
+services:
+  - type: web
+    name: syncboard-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URL # MongoDB Atlas connection string, including the database name
+        sync: false
+      - key: APP_URL # the Netlify site URL, used in invitation links
+        sync: false
+      - key: CORS_ORIGIN # the Netlify site URL, for the direct WebSocket connection
+        sync: false
+      - key: SMTP_URL # optional, e.g. smtps://user:pass@smtp.example.com:465
+        sync: false
+      - key: REDIS_URL # optional, only when running more than one instance
+        sync: false

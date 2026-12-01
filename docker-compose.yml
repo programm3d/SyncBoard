@@ -1,0 +1,65 @@
+# docker compose up --build  ->  app on http://localhost:8080, invitation inbox on http://localhost:8025
+# Demo users from the seed script: alice|bob|carol@example.com, password password123
+x-server: &server
+  build: ./server
+  restart: unless-stopped
+  environment: &server-env
+    MONGO_URL: mongodb://mongo:27017/syncboard
+    REDIS_URL: redis://valkey:6379
+    JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret}
+    PRESENCE_TIMEOUT_MS: ${PRESENCE_TIMEOUT_MS:-20000}
+    APP_URL: http://localhost:8080
+    SMTP_URL: smtp://mailpit:1025
+  depends_on:
+    mongo: { condition: service_healthy }
+    valkey: { condition: service_healthy }
+    seed: { condition: service_completed_successfully }
+
+services:
+  mongo:
+    image: mongo:8
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  seed:
+    build: ./server
+    command: ["node", "dist/seed.js"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/syncboard
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  server1:
+    <<: *server
+    environment: { <<: *server-env, INSTANCE_ID: server1 }
+    ports: ["4001:4000"]
+
+  server2:
+    <<: *server
+    environment: { <<: *server-env, INSTANCE_ID: server2 }
+    ports: ["4002:4000"]
+
+  # Catches invitation emails locally: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["8025:8025"]
+
+  client:
+    build: ./client
+    ports: ["8080:80"]
+    depends_on:
+      server1: { condition: service_healthy }
+      server2: { condition: service_healthy }
+
+volumes:
+  mongo-data:
